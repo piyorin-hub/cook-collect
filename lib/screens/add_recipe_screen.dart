@@ -4,7 +4,10 @@ import '../main.dart';
 import '../services/url_detector.dart';
 
 class AddRecipeScreen extends StatefulWidget {
-  const AddRecipeScreen({super.key});
+  /// 他アプリから共有されたURL（省略可）
+  final String? initialUrl;
+
+  const AddRecipeScreen({super.key, this.initialUrl});
 
   @override
   State<AddRecipeScreen> createState() => _AddRecipeScreenState();
@@ -19,7 +22,12 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
   @override
   void initState() {
     super.initState();
-    _tryPasteFromClipboard();
+    if (widget.initialUrl != null) {
+      // 共有URLが渡された場合はそちらを優先
+      _urlController.text = widget.initialUrl!;
+    } else {
+      _tryPasteFromClipboard();
+    }
   }
 
   Future<void> _tryPasteFromClipboard() async {

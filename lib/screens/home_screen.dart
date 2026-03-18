@@ -8,7 +8,14 @@ import 'settings_screen.dart';
 import 'add_recipe_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final String? initialSharedUrl;
+  final VoidCallback? onSharedUrlConsumed;
+
+  const HomeScreen({
+    super.key,
+    this.initialSharedUrl,
+    this.onSharedUrlConsumed,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -29,15 +36,38 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    // 他アプリからURLが共有された場合、自動的にAddRecipeScreenを開く
+    if (widget.initialSharedUrl != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _onAddRecipe(initialUrl: widget.initialSharedUrl);
+        widget.onSharedUrlConsumed?.call();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialSharedUrl != null &&
+        widget.initialSharedUrl != oldWidget.initialSharedUrl) {
+      _onAddRecipe(initialUrl: widget.initialSharedUrl);
+      widget.onSharedUrlConsumed?.call();
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _onAddRecipe() async {
+  Future<void> _onAddRecipe({String? initialUrl}) async {
     final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => const AddRecipeScreen()),
+      MaterialPageRoute(
+          builder: (_) => AddRecipeScreen(initialUrl: initialUrl)),
     );
     if (result == true) setState(() {});
   }
@@ -128,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _onAddRecipe,
+        onPressed: () => _onAddRecipe(),
         icon: const Icon(Icons.add_link),
         label: const Text('URLから追加'),
       ),
@@ -142,7 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return _EmptyState(
         isSearch: _searchQuery.isNotEmpty,
         isFavorite: _selectedIndex == 1,
-        onAdd: _onAddRecipe,
+        onAdd: () => _onAddRecipe(),
       );
     }
 

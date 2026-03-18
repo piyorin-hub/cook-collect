@@ -48,7 +48,7 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
-	<!-- URLシェア機能 -->
+	<!-- カスタムURLスキーム -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -60,5 +60,13 @@
 			</array>
 		</dict>
 	</array>
+	<!-- receive_sharing_intent: 他アプリからのURL共有を受け取る -->
+	<key>NSExtensionActivationRule</key>
+	<string>TRUEPREDICATE</string>
+	<key>NSShareExtension</key>
+	<dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.share-services</string>
+	</dict>
 </dict>
 </plist>

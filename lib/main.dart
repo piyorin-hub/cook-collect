@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'services/recipe_repository.dart';
 import 'screens/home_screen.dart';
 
@@ -21,8 +22,50 @@ void main() async {
   runApp(const CookCollectApp());
 }
 
-class CookCollectApp extends StatelessWidget {
+class CookCollectApp extends StatefulWidget {
   const CookCollectApp({super.key});
+
+  @override
+  State<CookCollectApp> createState() => _CookCollectAppState();
+}
+
+class _CookCollectAppState extends State<CookCollectApp> {
+  // 他アプリからの共有URLを保持
+  String? _sharedUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _initSharingIntent();
+  }
+
+  void _initSharingIntent() {
+    // アプリが起動していない状態で共有された場合
+    ReceiveSharingIntent.instance.getInitialMedia().then((values) {
+      final url = _extractUrlFromShared(values);
+      if (url != null && mounted) {
+        setState(() => _sharedUrl = url);
+      }
+    });
+
+    // アプリが起動中に共有された場合
+    ReceiveSharingIntent.instance.getMediaStream().listen((values) {
+      final url = _extractUrlFromShared(values);
+      if (url != null && mounted) {
+        setState(() => _sharedUrl = url);
+      }
+    });
+  }
+
+  String? _extractUrlFromShared(List<SharedMediaFile> values) {
+    for (final file in values) {
+      final text = file.path;
+      if (text.startsWith('http://') || text.startsWith('https://')) {
+        return text;
+      }
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +106,10 @@ class CookCollectApp extends StatelessWidget {
           fillColor: const Color(0xFFF5F5F5),
         ),
       ),
-      home: const HomeScreen(),
+      home: HomeScreen(
+        initialSharedUrl: _sharedUrl,
+        onSharedUrlConsumed: () => setState(() => _sharedUrl = null),
+      ),
     );
   }
 }
