@@ -1,15 +1,16 @@
 """
-Recipe extractor using Claude API.
+Recipe extractor using Google Gemini API (free tier).
 Supports YouTube (via transcript) and general web pages (via HTML scraping).
 """
 
+import os
 import re
 import json
-import anthropic
 import requests
 from bs4 import BeautifulSoup
+from google import genai
 
-client = anthropic.Anthropic()
+_gemini_client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY", ""))
 
 # ── YouTube helpers ─────────────────────────────────────────────────────────
 
@@ -28,11 +29,7 @@ def get_youtube_video_id(url: str) -> str | None:
 def get_youtube_transcript(video_id: str) -> str | None:
     """Try to fetch transcript in Japanese first, then English, then any language."""
     try:
-        from youtube_transcript_api import (
-            YouTubeTranscriptApi,
-            NoTranscriptFound,
-            TranscriptsDisabled,
-        )
+        from youtube_transcript_api import YouTubeTranscriptApi
     except ImportError:
         return None
 
@@ -81,15 +78,13 @@ def get_web_content(url: str) -> str:
     return text[:15000]
 
 
-# ── Claude extraction ────────────────────────────────────────────────────────
+# ── Gemini extraction ───────────────────────────────────────────────────────
 
-_SYSTEM = (
-    "あなたはレシピ抽出の専門家です。"
-    "与えられたコンテンツからレシピ情報を正確に抽出し、指定されたJSON形式で返します。"
-    "情報がない項目は空文字や空配列で返してください。"
-)
+_PROMPT = """あなたはレシピ抽出の専門家です。
+与えられたコンテンツからレシピ情報を正確に抽出し、指定されたJSON形式で返します。
+情報がない項目は空文字や空配列で返してください。
 
-_PROMPT = """以下のコンテンツからレシピを抽出してください。
+以下のコンテンツからレシピを抽出してください。
 
 {content}
 
@@ -108,15 +103,13 @@ _PROMPT = """以下のコンテンツからレシピを抽出してください�
 }}"""
 
 
-def _call_claude(content: str) -> dict:
-    response = client.messages.create(
-        model="claude-opus-4-6",
-        max_tokens=4096,
-        system=_SYSTEM,
-        messages=[{"role": "user", "content": _PROMPT.format(content=content)}],
+def _call_gemini(content: str) -> dict:
+    response = _gemini_client.models.generate_content(
+        model="gemini-2.0-flash",
+        contents=_PROMPT.format(content=content),
     )
 
-    text = next((b.text for b in response.content if b.type == "text"), "").strip()
+    text = response.text.strip()
 
     # Strip markdown code fences if present
     text = re.sub(r"^```(?:json)?\s*", "", text)
@@ -129,7 +122,7 @@ def _call_claude(content: str) -> dict:
         m = re.search(r"\{[\s\S]*\}", text)
         if m:
             return json.loads(m.group())
-        raise ValueError("Claude response did not contain valid JSON")
+        raise ValueError("Gemini response did not contain valid JSON")
 
 
 # ── Public API ───────────────────────────────────────────────────────────────
@@ -162,10 +155,10 @@ def extract_recipe(url: str) -> dict:
             return {"error": f"ページの取得に失敗しました: {exc}"}
 
     try:
-        recipe = _call_claude(content)
+        recipe = _call_gemini(content)
     except (ValueError, json.JSONDecodeError) as exc:
         return {"error": f"レシピの解析に失敗しました: {exc}"}
-    except anthropic.APIError as exc:
+    except Exception as exc:
         return {"error": f"AI APIエラー: {exc}"}
 
     recipe["source_url"] = url
